@@ -9,11 +9,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 /** Counts the SkyBlock items that the player carries. */
-final class Inventory {
+public final class Inventory {
 	private Inventory() {
 	}
 
-	static Map<String, Long> count(PlannerData data) {
+	public static Map<String, Long> count(PlannerData data) {
 		var player = Minecraft.getInstance().player;
 		if (player == null) return Map.of();
 		Map<String, Long> counts = new HashMap<>();

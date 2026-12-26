@@ -1,7 +1,9 @@
 package io.github.verplent.skyblockplanner.gametest;
 
+import io.github.verplent.skyblockplanner.client.Inventory;
 import io.github.verplent.skyblockplanner.client.PlannerClient;
 import io.github.verplent.skyblockplanner.client.PlannerScreen;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import org.lwjgl.glfw.GLFW;
@@ -13,6 +15,8 @@ public final class PlannerGameTest implements FabricClientGameTest {
 		try (var world = context.worldBuilder().create()) {
 			world.getServer().runCommand("give @a diamond[custom_data={id:\"ENCHANTED_DIAMOND\"}] 64");
 			context.waitFor(client -> !client.player.getInventory().isEmpty());
+			Map<String, Long> carried = context.computeOnClient(client -> Inventory.count(PlannerClient.data()));
+			if (!carried.equals(Map.of("Enchanted Diamond", 64L))) throw new AssertionError("Counted " + carried);
 
 			context.getInput().pressKey(GLFW.GLFW_KEY_O);
 			context.waitForScreen(PlannerScreen.class);

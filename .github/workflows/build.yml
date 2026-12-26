@@ -56,11 +56,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GALLIUM_DRIVER: llvmpipe
+          MESA: mesa3d-26.3.3-release-msvc.7z
+          MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
         run: |
-          gh release download --repo pal1000/mesa-dist-win --pattern 'mesa3d-*-release-msvc.7z' --dir "$RUNNER_TEMP"
-          ls "$RUNNER_TEMP" && sha256sum "$RUNNER_TEMP"/mesa3d-*.7z
-          7z x -y -o"$RUNNER_TEMP/mesa" "$RUNNER_TEMP"/mesa3d-*.7z > /dev/null
-          cp "$RUNNER_TEMP"/mesa/x64/{opengl32,libgallium_wgl}.dll "$(cygpath "$JAVA_HOME")/bin/"
+          gh release download 26.3.3 --repo pal1000/mesa-dist-win --pattern "$MESA" --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo "$MESA_SHA256  $MESA" | sha256sum --check
+          7z x -y -omesa "$MESA" > /dev/null
+          cp mesa/x64/{opengl32,libgallium_wgl}.dll "$(cygpath "$JAVA_HOME")/bin/"
+          cd "$GITHUB_WORKSPACE"
           ./gradlew runClientGameTest
 
       - uses: actions/upload-artifact@v4
