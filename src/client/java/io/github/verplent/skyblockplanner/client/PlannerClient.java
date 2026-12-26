@@ -36,8 +36,9 @@ public final class PlannerClient implements ClientModInitializer {
 		}
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
+		// The first version had O under another name. With a new name, right shift also applies where O was saved.
 		KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.skyblock-planner.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
+				"key.skyblock-planner.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
 		// The chat closes after a command and would close the planner with it, so it opens a tick later.
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registries) -> dispatcher.register(

@@ -35,9 +35,8 @@ for (const name of [...names].sort()) {
   const item = { ids: known?.ids ?? [] };
   if (known?.tier) item.tier = known.tier.replace(' ', '_');
   const list = (recipes[name] ?? []).map(([type, slots, count, seconds, note]) => {
-    const ingredients = {};
-    for (const slot of slots) if (slot) ingredients[slot[0]] = (ingredients[slot[0]] ?? 0) + slot[1];
-    const recipe = { type, ingredients, count };
+    // Slots without an item are null, so that the mod can draw the crafting grid.
+    const recipe = { type, slots: slots.map((slot) => slot && slot[0]), counts: slots.map((slot) => (slot ? slot[1] : 0)), count };
     if (seconds) recipe.seconds = seconds;
     const requires = (note ?? '').replace(/^Requires:?\s*/, '');
     if (requires) recipe.requires = requires;
@@ -62,6 +61,6 @@ for (const [floor, , boss, , combat, catacombs] of guides.tables.Catacombs['Floo
 
 fs.mkdirSync(out, { recursive: true });
 const lines = Object.entries(items).map(([name, item]) => `${JSON.stringify(name)}:${JSON.stringify(item)}`);
-fs.writeFileSync(path.join(out, 'items.json'), `{"format":1,"items":{\n${lines.join(',\n')}\n}}\n`);
-fs.writeFileSync(path.join(out, 'catacombs.json'), `${JSON.stringify({ format: 1, floors, levels: guides.cata }, null, 1)}\n`);
+fs.writeFileSync(path.join(out, 'items.json'), `{"format":2,"items":{\n${lines.join(',\n')}\n}}\n`);
+fs.writeFileSync(path.join(out, 'catacombs.json'), `${JSON.stringify({ format: 2, floors, levels: guides.cata }, null, 1)}\n`);
 console.log(`${names.size} items, ${Object.keys(recipes).length} with recipes, ${floors.length} floors`);

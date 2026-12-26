@@ -16,10 +16,25 @@ import java.util.Map;
 
 /** The planner's data. scripts/export-data.js writes the JSON from the desktop planner. */
 public final class PlannerData {
-	private static final int FORMAT = 1;
+	private static final int FORMAT = 2;
 
-	/** @param seconds how long the Forge takes, 0 for crafting */
-	public record Recipe(String type, Map<String, Integer> ingredients, int count, int seconds, String requires) {
+	/**
+	 * @param slots what is in each slot, null for an empty one. Crafting has nine slots.
+	 * @param seconds how long the Forge takes, 0 for crafting
+	 */
+	public record Recipe(String type, List<String> slots, List<Integer> counts, int count, int seconds, String requires) {
+		public boolean forge() {
+			return type.equals("forge");
+		}
+
+		/** The items of all slots together. */
+		public Map<String, Integer> ingredients() {
+			Map<String, Integer> sums = new LinkedHashMap<>();
+			for (int i = 0; i < slots.size(); i++) {
+				if (slots.get(i) != null) sums.merge(slots.get(i), counts.get(i), Integer::sum);
+			}
+			return sums;
+		}
 	}
 
 	/** @param ids the SkyBlock ids of the item, empty for things that are not items */

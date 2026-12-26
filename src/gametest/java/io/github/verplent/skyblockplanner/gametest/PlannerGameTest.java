@@ -6,6 +6,10 @@ import io.github.verplent.skyblockplanner.client.PlannerScreen;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /** Uses the planner in the real game, in a world of its own. */
@@ -18,22 +22,59 @@ public final class PlannerGameTest implements FabricClientGameTest {
 			Map<String, Long> carried = context.computeOnClient(client -> Inventory.count(PlannerClient.data()));
 			if (!carried.equals(Map.of("Enchanted Diamond", 64L))) throw new AssertionError("Counted " + carried);
 
-			context.getInput().pressKey(GLFW.GLFW_KEY_O);
+			// The new diamonds unlock recipes, and the pop-ups about that would cover the planner.
+			context.waitTicks(20);
+			context.runOnClient(client -> client.getToastManager().clear());
+			context.getInput().resizeWindow(1920, 1080);
+			context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
 			context.waitForScreen(PlannerScreen.class);
-			context.getInput().typeChars("refined diamond");
-			context.runOnClient(client -> ((PlannerScreen) client.screen).select("Refined Diamond"));
+			context.waitTicks(2);
+			context.takeScreenshot("empty");
+
+			// Without the planner's font, the game falls back to its own and only writes that to the log.
+			int width = context.computeOnClient(client -> client.font.width(Component.literal("SkyBlock").withStyle(
+					Style.EMPTY.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("skyblock-planner", "regular_42"))))));
+			if (width < 150) throw new AssertionError("The planner's font was not loaded");
+
+			context.getInput().typeChars("diamond");
+			context.waitTicks(2);
+			context.takeScreenshot("search");
+			context.getInput().typeChars(" refined");
+			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 			context.waitTicks(2);
 			context.takeScreenshot("recipe");
 
-			context.clickScreenButton("Pin");
-			context.clickScreenButton("Catacombs");
-			context.waitTicks(2);
+			// Pins with a real click on the button, wherever the size of the window puts it.
+			click(context, "Pin recipe");
+			context.runOnClient(client -> ((PlannerScreen) client.screen).openItem("Titanium Drill DR-X555"));
+			click(context, "Pin recipe");
+			click(context, "Overview");
+			context.takeScreenshot("overview");
+			click(context, "Item library");
+			context.takeScreenshot("library");
+			click(context, "Catacombs");
 			context.takeScreenshot("catacombs");
+			context.runOnClient(client -> ((PlannerScreen) client.screen).openItem("Titanium Drill DR-X555"));
+			context.waitTicks(2);
+			context.takeScreenshot("drill");
+			context.getInput().resizeWindow(854, 480);
+			context.waitTicks(2);
+			context.takeScreenshot("small-window");
+			context.getInput().resizeWindow(1920, 1080);
 
-			context.setScreen(() -> null);
+			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 			context.waitTicks(20);
 			context.takeScreenshot("pinned");
 			if (!PlannerClient.pins().has("Refined Diamond")) throw new AssertionError("The recipe was not pinned");
 		}
+	}
+
+	private static void click(ClientGameTestContext context, String label) {
+		context.waitTicks(2);
+		double[] at = context.computeOnClient(client -> ((PlannerScreen) client.screen).find(label));
+		if (at == null) throw new AssertionError("There is no " + label);
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
 	}
 }

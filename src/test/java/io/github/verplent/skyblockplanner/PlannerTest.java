@@ -93,6 +93,19 @@ class PlannerTest {
 	}
 
 	@Test
+	void progressCountsRawMaterials() {
+		var owned = Map.of("Enchanted Diamond", 40L);
+		assertEquals(0.25, Materials.plan(DATA, "Enchanted Diamond Block", 1, owned).progress(DATA), 1e-9);
+	}
+
+	@Test
+	void craftingRecipesKeepTheirGrid() {
+		var recipe = DATA.recipe("Block of Iron");
+		assertEquals(9, recipe.slots().size());
+		assertEquals(Map.of("Iron Ingot", 9), recipe.ingredients());
+	}
+
+	@Test
 	void durations() {
 		assertEquals("8h", Format.duration(28800));
 		assertEquals("1d 1h 30s", Format.duration(90030));
