@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "io.github.verplent.skyblockplanner.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["BrowserStartMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
