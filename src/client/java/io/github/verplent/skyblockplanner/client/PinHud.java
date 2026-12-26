@@ -29,7 +29,7 @@ final class PinHud {
 	}
 
 	void draw(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-		if (Minecraft.getInstance().screen instanceof PlannerScreen || pins.names().isEmpty()) return;
+		if (Minecraft.getInstance().gui.screen() instanceof PlannerScreen || pins.names().isEmpty()) return;
 		// Twice a second is enough, and does not cost any frames.
 		long now = System.currentTimeMillis();
 		if (now >= nextUpdate) {

@@ -17,7 +17,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public final class PlannerClient implements ClientModInitializer {
 	private static final String ID = "skyblock-planner";
@@ -38,7 +37,7 @@ public final class PlannerClient implements ClientModInitializer {
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
 		// The first version had O under another name. With a new name, right shift also applies where O was saved.
 		KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.skyblock-planner.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+				"key.skyblock-planner.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
 
 		// The chat closes after a command and would close the planner with it, so it opens a tick later.
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registries) -> dispatcher.register(
@@ -50,7 +49,7 @@ public final class PlannerClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (key.consumeClick()) open = "";
 			if (open != null) {
-				client.setScreen(new PlannerScreen(data, pins, open));
+				client.gui.setScreen(new PlannerScreen(data, pins, open));
 				open = null;
 			}
 		});
