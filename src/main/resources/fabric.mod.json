@@ -20,6 +20,6 @@
     "minecraft": "~${minecraft}",
     "java": ">=25",
     "fabric-api": "*",
-    "mcef-modern": "*"
+    "mcef-modern": ">=${browser}"
   }
 }

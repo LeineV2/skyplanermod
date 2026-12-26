@@ -3,6 +3,7 @@ package io.github.verplent.skyblockplanner.client;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -11,6 +12,7 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -44,6 +46,7 @@ public final class PlannerGameTest implements FabricClientGameTest {
 			Map<String, Long> carried = context.computeOnClient(client -> Inventory.count(PlannerClient.data()));
 			check(carried.equals(Map.of("Enchanted Diamond", 64L)), "Counted " + carried);
 			context.getInput().resizeWindow(1920, 1080);
+			loadedByTheLoader();
 
 			// The first start downloads the browser.
 			press(InputConstants.KEY_RSHIFT);
@@ -73,6 +76,15 @@ public final class PlannerGameTest implements FabricClientGameTest {
 			context.takeScreenshot("playing");
 			openings();
 		}
+	}
+
+	/** Only gradlew runLoaderGameTest has the loader and a newer build for it. */
+	private void loadedByTheLoader() {
+		String expected = System.getProperty("skyblock-planner.expected");
+		if (expected == null) return;
+		String version = FabricLoader.getInstance().getModContainer("skyblock-planner").orElseThrow().getMetadata().getVersion().getFriendlyString();
+		check(version.equals(expected), "The loader took version " + version);
+		check(!Files.exists(FabricLoader.getInstance().getConfigDir().resolve("skyblock-planner/builds/starting")), "The loader does not know that the game started");
 	}
 
 	/** Points at the same place of the picture in many sizes, and asks the page where the mouse is. */

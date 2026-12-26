@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -86,6 +87,12 @@ public final class PlannerApp {
 
 	/** Starts the browser in the background, so that the planner is there when it is opened and can show its pop-ups. */
 	void start() {
+		try {
+			// Tells the loader that this version works, see its Builds.
+			Files.deleteIfExists(folder.resolve("builds").resolve("starting"));
+		} catch (IOException e) {
+			LOGGER.warn("The loader will think that this version did not start", e);
+		}
 		CompletableFuture.runAsync(this::loadPages, Thread::startVirtualThread)
 				.thenCombine(MCEFApi.getInstanceFuture(), (nothing, api) -> api)
 				.thenAcceptAsync(api -> open(), Minecraft.getInstance())

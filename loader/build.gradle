@@ -1,0 +1,84 @@
+// The jar for the mods folder. It loads the newest build of the mod and has the one from the same run built in.
+plugins {
+	id 'java'
+}
+
+version = rootProject.version
+base.archivesName = 'skyblock-planner-loader'
+
+repositories {
+	mavenCentral()
+	maven { url = 'https://maven.fabricmc.net/' }
+	exclusiveContent {
+		forRepository {
+			maven { url = 'https://api.modrinth.com/maven' }
+		}
+		filter { includeGroup 'maven.modrinth' }
+	}
+}
+
+configurations {
+	browser { transitive = false }
+}
+
+dependencies {
+	compileOnly "net.fabricmc:fabric-loader:${loader_version}"
+	browser "maven.modrinth:mcef-modern:${mcef_version}"
+
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 25
+	options.encoding = 'UTF-8'
+}
+
+// What the loader reads to find a build. It is also published next to every build.
+def buildInfo = tasks.register('buildInfo') {
+	def mod = rootProject.tasks.named('jar').flatMap { it.archiveFile }
+	def version = project.version.toString()
+	def info = layout.buildDirectory.file('build-info/build.properties')
+	inputs.file mod
+	inputs.property 'version', version
+	outputs.file info
+	doLast {
+		def file = mod.get().asFile
+		def sha512 = java.security.MessageDigest.getInstance('SHA-512').digest(file.bytes).encodeBase64().toString()
+		info.get().asFile.text = "version=${version}\nfile=${file.name}\nsha512=${sha512}\n"
+	}
+}
+
+processResources {
+	def values = [version: project.version, minecraft: minecraft_version, loader: loader_version, browser: "mcef-modern-${mcef_version}.jar"]
+	inputs.properties values
+	filesMatching('fabric.mod.json') {
+		expand values
+	}
+}
+
+jar {
+	into('skyblock-planner-loader') {
+		from buildInfo
+		from(rootProject.tasks.named('jar')) {
+			rename { 'planner.jar' }
+		}
+	}
+	into('META-INF/jars') {
+		from configurations.browser
+	}
+	from(rootProject.file('LICENSE'))
+}
+
+test {
+	useJUnitPlatform()
+	testLogging {
+		exceptionFormat = 'full'
+	}
+}
