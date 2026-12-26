@@ -5,7 +5,11 @@ The whole [SkyBlock Planner](https://github.com/verplent/skyblock-planner) insid
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and `skyblock-planner-mod-….jar` from the releases of this repository into the `mods` folder: `%APPDATA%\.minecraft\mods` on Windows, `~/.minecraft/mods` on Linux.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and `skyblock-planner-loader-….jar` from the [latest release](https://github.com/verplent/skyblock-planner-mod/releases/latest) into the `mods` folder: `%APPDATA%\.minecraft\mods` on Windows, `~/.minecraft/mods` on Linux.
+
+You only do this once. Every time the game starts, the loader gets the newest version of the mod that GitHub Actions has built and tested, and loads it right away. With **Update to Actions builds instead of releases** in the planner's settings, it also takes builds of open pull requests, which can contain unfinished work. Without internet it uses the last version it has. If the game does not get to the menu with a new version, the next start uses the one that came with the loader.
+
+`skyblock-planner-mod-….jar` is the mod without the loader, for those who want to stay on one version. Only put one of the two into the folder.
 
 On the first start, the mod downloads the browser that shows the planner (Chromium, through [MCEF Modern](https://modrinth.com/mod/mcef-modern), which is part of the mod). It is ready a bit later, and the planner shows how far it is.
 
@@ -18,7 +22,7 @@ On the first start, the mod downloads the browser that shows the planner (Chromi
 - **The timer and the pop-ups for events** are shown over the game. Drag the timer by its dots while the planner is open.
 - **The Glass theme** lets you see the game through the planner. You can then also move it by its top bar and make it as large as the window.
 
-These are the pages of the desktop app, so everything in it is also here. Its updates arrive through the same update button, without a new version of the mod.
+These are the pages of the desktop app, so everything in it is also here. Their updates arrive through the same update button. Updates of the mod itself arrive through the loader.
 
 Your progress is separate from the desktop app's. To take it along, use Export in the settings of the app and Import in those of the mod. The browser keeps it in `config/mcef-modern/cache`, everything else is in `config/skyblock-planner`.
 
@@ -30,6 +34,7 @@ Your progress is separate from the desktop app's. To take it along, use Export i
 | `src/client/resources/planner-bridge.js` | The first script of every page, which connects it to the mod |
 | `src/main` | The updates, the API key and the materials of the pinned recipes, without any Minecraft code |
 | `src/main/resources/planner-data` | The recipes for the pinned recipes, as JSON |
+| `loader` | The jar for the `mods` folder: `Builds` finds and downloads the newest build, `PlannerLoader` adds it to the game |
 | `src/test` | Tests of `src/main` |
 | `src/gametest` | Starts the real game, uses the planner and takes screenshots |
 
@@ -41,6 +46,7 @@ You need Java 25. On Windows, write `gradlew` instead of `./gradlew`:
 ./gradlew build
 ./gradlew runClient
 ./gradlew runClientGameTest
+./gradlew runLoaderGameTest
 ```
 
 The recipes for the pins come from the desktop planner. After it changed there, run this with [Node.js](https://nodejs.org) and commit the result:
@@ -51,7 +57,9 @@ node scripts/export-data.js ../skyblock-planner
 
 New items also need their icons. `scripts/make-assets.py` says how to make them. The icons are in the order of the items, so always run it after the data changed.
 
-Every change is built and tested on Windows and Linux. What reaches `main` is published as a new release, and the last part of the version number goes up by itself. Change the first two parts in `gradle.properties`.
+`runLoaderGameTest` runs the same test with the finished jars: the loader is in the `mods` folder and downloads a newer build from a local folder. GitHub uses this one.
+
+Every change is built and tested on Windows and Linux. The newest build, also of a pull request, goes into the `actions-build` pre-release. What reaches `main` is published as a new release, and the last part of the version number goes up by itself. Change the first two parts in `gradle.properties`.
 
 ## License
 

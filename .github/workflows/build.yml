@@ -41,7 +41,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SkyBlock-Planner-Mod-${{ matrix.name }}
-          path: build/libs/*.jar
+          path: |
+            build/libs/*.jar
+            loader/build/libs/*.jar
+            loader/build/build-info/build.properties
 
       - name: Use the planner in the game (Linux)
         if: runner.os == 'Linux'
@@ -50,7 +53,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libegl-mesa0
-          xvfb-run -a -s "-screen 0 2560x1440x24" ./gradlew runClientGameTest
+          xvfb-run -a -s "-screen 0 2560x1440x24" ./gradlew runLoaderGameTest
 
       # GitHub's Windows machines have no graphics card. Mesa draws the game on the processor instead.
       - name: Use the planner in the game (Windows)
@@ -67,32 +70,59 @@ jobs:
           7z x -y -omesa "$MESA" > /dev/null
           cp mesa/x64/{opengl32,libgallium_wgl}.dll "$(cygpath "$JAVA_HOME")/bin/"
           cd "$GITHUB_WORKSPACE"
-          ./gradlew runClientGameTest
+          ./gradlew runLoaderGameTest
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: Screenshots-${{ matrix.name }}
-          path: build/run/clientGameTest/screenshots
+          path: build/run/loaderGameTest/screenshots
           if-no-files-found: ignore
 
-  # One jar runs on both systems. It only comes out once both have tested it.
+  # The same jars run on both systems. They only come out once both have tested them.
   release:
     needs: build
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v5
         with:
           name: SkyBlock-Planner-Mod-Linux
           path: dist
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Collect the files
         run: |
-          jar=$(ls dist/*.jar)
-          version=$(basename "$jar" .jar | sed 's/^skyblock-planner-mod-//')
-          gh release create "v$version" "$jar" --target "$GITHUB_SHA" --title "SkyBlock Planner Mod $version" --generate-notes
+          mkdir out
+          find dist -type f -exec mv -t out {} +
+          ls -l out
+          echo "VERSION=$(sed -n 's/^version=//p' out/build.properties)" >> "$GITHUB_ENV"
+
+      # The loader reads build.properties of the latest release and downloads the mod that it names.
+      - name: Publish release
+        if: github.event_name == 'push'
+        run: |
+          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "SkyBlock Planner Mod $VERSION" --generate-notes
+
+      # For loaders set to "Update to Actions builds". The files of a run itself need a GitHub sign-in to
+      # download, so the newest build also goes into one pre-release. Forks are left out: anyone can
+      # open a pull request from a fork, and its code would run on people's PCs.
+      - name: Publish Actions build
+        env:
+          SOURCE: ${{ github.event.pull_request.html_url || github.ref_name }}
+        run: |
+          tag=actions-build
+          gh release view $tag > /dev/null 2>&1 ||
+            gh release create $tag --prerelease --target main --title "Newest Actions build" --notes "The first build is being uploaded."
+          # A slow run must not replace the build of a newer one.
+          current=$(gh release view $tag --json assets --jq '.assets[].name' | sed -n 's/^skyblock-planner-mod-.*\.\([0-9]*\)\.jar$/\1/p' | sort -n | tail -1)
+          if [ "${current:-0}" -gt "$GITHUB_RUN_NUMBER" ]; then echo "Build $current is newer"; exit 0; fi
+          # build.properties goes last, so that it never names a file that is not there yet.
+          gh release upload $tag out/*.jar --clobber
+          gh release upload $tag out/build.properties --clobber
+          gh release edit $tag --prerelease --notes "Version $VERSION, built from $SOURCE. Only for planners that have **Update to Actions builds instead of releases** turned on, and it can contain unfinished work. Everyone else should use the [latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)."
+          gh release view $tag --json assets --jq '.assets[].name' | { grep -v -e "-$VERSION\.jar$" -e '^build.properties$' || true; } |
+            while read -r old; do gh release delete-asset $tag "$old" --yes; done
