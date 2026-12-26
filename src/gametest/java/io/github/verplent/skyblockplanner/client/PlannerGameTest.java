@@ -13,9 +13,11 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
@@ -233,6 +235,34 @@ public final class PlannerGameTest implements FabricClientGameTest {
 		otherMod = false;
 		check(context.computeOnClient(client -> client.gui.screen() instanceof PlannerScreen), "The other mod's menu is in the way");
 		close();
+
+		// OneConfig does this while the game starts, if its menu has the same key.
+		bind(InputConstants.UNKNOWN);
+		check(opensWithRightShift(), "The key is gone after another mod removed it");
+		close();
+		bind(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_RSHIFT));
+		context.setScreen(() -> new KeyBindsScreen(null, Minecraft.getInstance().options));
+		context.waitTicks(2);
+		bind(InputConstants.UNKNOWN);
+		context.setScreen(() -> null);
+		check(!opensWithRightShift(), "The key still works after it was removed in the controls");
+	}
+
+	private void bind(InputConstants.Key key) {
+		context.runOnClient(client -> {
+			for (KeyMapping mapping : client.options.keyMappings) {
+				if (mapping.getName().equals("key.skyblock-planner.toggle")) mapping.setKey(key);
+			}
+			KeyMapping.resetMapping();
+		});
+		context.waitTicks(2);
+	}
+
+	private boolean opensWithRightShift() {
+		context.waitTicks(2);
+		context.getInput().holdKeyFor(InputConstants.KEY_RSHIFT, 2);
+		context.waitTicks(2);
+		return context.computeOnClient(client -> client.gui.screen() instanceof PlannerScreen);
 	}
 
 	// ---- Helpers ----
