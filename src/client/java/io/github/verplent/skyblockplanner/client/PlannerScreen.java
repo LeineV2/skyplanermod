@@ -28,8 +28,15 @@ public final class PlannerScreen extends Screen {
 		return false;
 	}
 
+	/** The game only hears about letters while something wants text, and turns that off whenever the screen changes. */
+	@Override
+	protected void init() {
+		minecraft.textInputManager().startTextInput(this);
+	}
+
 	@Override
 	public void removed() {
+		minecraft.textInputManager().stopTextInput(this);
 		app.stopDragging();
 		if (shown == null) return;
 		shown.setFocus(false);
