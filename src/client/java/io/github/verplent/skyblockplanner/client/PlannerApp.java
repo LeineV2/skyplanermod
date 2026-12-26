@@ -6,6 +6,7 @@ import com.mojang.blaze3d.Blaze3D;
 import io.github.verplent.skyblockplanner.HypixelKey;
 import io.github.verplent.skyblockplanner.PlayerRequests;
 import io.github.verplent.skyblockplanner.Settings;
+import io.github.verplent.skyblockplanner.SharedProgress;
 import io.github.verplent.skyblockplanner.Updates;
 import java.io.IOException;
 import java.io.InputStream;
@@ -339,9 +340,25 @@ public final class PlannerApp {
 			}
 			case "player_remove_key" -> key.remove();
 			case "pins" -> save("pins", args.get("names"));
+			case "shared_changed" -> {
+				return shared().changed();
+			}
+			case "shared_read" -> {
+				return shared().read();
+			}
+			case "shared_write" -> {
+				return shared().write(args.getAsJsonObject("data"));
+			}
 			default -> throw new IllegalArgumentException("There is no command " + command);
 		}
 		return null;
+	}
+
+	/** The progress shared with the desktop planner, see {@link SharedProgress}. */
+	private static SharedProgress shared() throws PageServer.Refused {
+		Path folder = SharedProgress.desktopFolder();
+		if (folder == null) throw new PageServer.Refused("no-desktop-app");
+		return new SharedProgress(folder);
 	}
 
 	private static void game(Runnable action) {
