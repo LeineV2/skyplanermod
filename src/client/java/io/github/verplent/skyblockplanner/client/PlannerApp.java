@@ -291,6 +291,15 @@ public final class PlannerApp {
 		dragged = null;
 	}
 
+	/** If the user wants no key for the planner. */
+	boolean isWithoutKey() {
+		return Boolean.TRUE.equals(settings.get("withoutKey", Boolean.class));
+	}
+
+	void setWithoutKey(boolean without) {
+		save("withoutKey", without);
+	}
+
 	private void save(String name, Object value) {
 		try {
 			settings.set(name, value);

@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.resources.Identifier;
 
 public final class PlannerClient implements ClientModInitializer {
@@ -27,6 +28,8 @@ public final class PlannerClient implements ClientModInitializer {
 	private KeyMapping key;
 	private boolean wasDown;
 	private boolean wasPlaying;
+	private boolean wasInControls;
+	private boolean wasUnbound;
 	/** The search text to open the planner with on the next tick, or null. */
 	private String open;
 
@@ -56,6 +59,7 @@ public final class PlannerClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			watchControls(client);
 			if (keyPressed(client)) open = "";
 			if (open != null) {
 				client.gui.setScreen(new PlannerScreen(app));
@@ -69,14 +73,25 @@ public final class PlannerClient implements ClientModInitializer {
 	}
 
 	/**
+	 * Some mods take the key away from others while the game starts, for example OneConfig if its own menu has the same
+	 * one. That looks as if the user had removed it, so this remembers if they really did that in the controls.
+	 */
+	private void watchControls(Minecraft client) {
+		boolean inControls = client.gui.screen() instanceof KeyBindsScreen;
+		if (inControls && wasInControls && key.isUnbound() != wasUnbound) app.setWithoutKey(key.isUnbound());
+		wasInControls = inControls;
+		wasUnbound = key.isUnbound();
+	}
+
+	/**
 	 * Other mods can open their own menu with the same key, or keep the game from hearing about it. So this also looks
 	 * at the key itself, and the planner then opens in place of the other menu.
 	 */
 	private boolean keyPressed(Minecraft client) {
 		boolean pressed = false;
 		while (key.consumeClick()) pressed = true;
-		InputConstants.Key bound = KeyMappingHelper.getBoundKeyOf(key);
-		boolean down = !key.isUnbound() && bound.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(bound.getValue());
+		InputConstants.Key bound = key.isUnbound() ? key.getDefaultKey() : KeyMappingHelper.getBoundKeyOf(key);
+		boolean down = !(key.isUnbound() && app.isWithoutKey()) && bound.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(bound.getValue());
 		pressed |= down && !wasDown && wasPlaying;
 		wasDown = down;
 		return pressed && !(client.gui.screen() instanceof PlannerScreen);

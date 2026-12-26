@@ -15,7 +15,7 @@ On the first start, the mod downloads the browser that shows the planner (Chromi
 
 ## Use
 
-- **Right shift**, `/sp` or `/skyplanner` opens the planner. `/sp hyperion` searches for that right away. The key can be changed in the game's controls. If another mod opens its menu with the same key, the planner opens instead of it.
+- **Right shift**, `/sp` or `/skyplanner` opens the planner. `/sp hyperion` searches for that right away. The key can be changed or removed in the game's controls. If another mod opens its menu with the same key or takes it away, right shift still opens the planner.
 - **Escape** closes the planner. It stays on the page where you were.
 - **Ctrl and +, − or the mouse wheel** change the size, and **Ctrl and 0** goes back to the normal one.
 - **Pinned recipes** are also shown at the top left while you play, with the raw materials that are still missing. Only the items in your inventory count there.
