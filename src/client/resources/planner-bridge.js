@@ -21,7 +21,8 @@
     },
   };
   // "linux" is where the pages ask the app to move the window. The game has to do that on every system.
-  window.plannerStart = { platform: 'linux', import: null };
+  // The progress shared with the desktop planner, which PageServer.java puts first. Not there without the app.
+  window.plannerStart = { platform: 'linux', import: null, shared: window.plannerShared };
 
   window.plannerGame = {
     emit(name, payload) {

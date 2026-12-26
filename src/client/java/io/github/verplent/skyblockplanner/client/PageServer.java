@@ -5,11 +5,14 @@ import com.google.gson.JsonObject;
 import io.github.verplent.skyblockplanner.Pages;
 import io.github.verplent.skyblockplanner.PlayerRequests;
 import io.github.verplent.skyblockplanner.PlayerRequests.Answer;
+import io.github.verplent.skyblockplanner.SharedProgress;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Vector;
 import java.util.function.Supplier;
 import org.cef.browser.CefBrowser;
@@ -69,7 +72,7 @@ final class PageServer implements CefSchemeHandlerFactory {
 	private Answer answer(Request request) {
 		String path = request.url.getPath().substring(1);
 		try {
-			if (path.equals("native/start.js")) return new Answer(200, "text/javascript", bridge);
+			if (path.equals("native/start.js")) return new Answer(200, "text/javascript", start());
 			if (path.equals("native/config")) return json("{\"server\":null,\"proxyWait\":15000}");
 			if (path.equals("native/fetch")) {
 				String query = request.url.getRawQuery();
@@ -88,6 +91,16 @@ final class PageServer implements CefSchemeHandlerFactory {
 			PlannerApp.LOGGER.error("The page {} could not be loaded", path, e);
 			return Answer.text(500, "Failed");
 		}
+	}
+
+	/** The bridge, after what the desktop planner shares, if it is installed. */
+	private byte[] start() {
+		Path folder = SharedProgress.desktopFolder();
+		String shared = folder == null ? "undefined" : GSON.toJson(new SharedProgress(folder).read());
+		byte[] before = ("window.plannerShared = " + shared + ";\n").getBytes(StandardCharsets.UTF_8);
+		byte[] script = Arrays.copyOf(before, before.length + bridge.length);
+		System.arraycopy(bridge, 0, script, before.length, bridge.length);
+		return script;
 	}
 
 	private Answer invoke(String command, String body) {
