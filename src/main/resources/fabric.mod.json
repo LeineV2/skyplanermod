@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "skyblock-planner",
+  "version": "${version}",
+  "name": "SkyBlock Planner",
+  "description": "Hypixel SkyBlock recipes, materials and Catacombs floors in the game. Not affiliated with Hypixel or Mojang.",
+  "authors": ["verplent"],
+  "contact": {
+    "homepage": "https://github.com/verplent/skyblock-planner",
+    "sources": "https://github.com/verplent/skyblock-planner-mod"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.verplent.skyblockplanner.client.PlannerClient"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "~${minecraft}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
