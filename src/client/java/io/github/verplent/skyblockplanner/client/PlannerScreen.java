@@ -1,190 +1,26 @@
 package io.github.verplent.skyblockplanner.client;
 
-import io.github.verplent.skyblockplanner.Format;
-import io.github.verplent.skyblockplanner.Materials;
-import io.github.verplent.skyblockplanner.Pins;
-import io.github.verplent.skyblockplanner.PlannerData;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Recipes on the left, what the chosen one needs on the right. The other page lists the Catacombs floors. */
+/** Shows the planner over the game and hands it the mouse and the keyboard. */
 public final class PlannerScreen extends Screen {
-	private static final int ROW = 12;
-	private static final int TOP = 32;
-	private static final int MARGIN = 8;
+	private final PlannerApp app;
+	private PageView shown;
+	/** The page that a mouse button went down on. It also gets the movements outside of it until the button is up. */
+	private PageView pressed;
+	private double mouseX;
+	private double mouseY;
 
-	private record Line(String text, int color, int indent) {
-	}
-
-	private final PlannerData data;
-	private final Pins pins;
-	private String search;
-	private String selected;
-	private boolean catacombs;
-	private List<String> results = List.of();
-	private List<Line> details = List.of();
-	private int resultScroll;
-	private int detailScroll;
-
-	public PlannerScreen(PlannerData data, Pins pins, String search) {
+	PlannerScreen(PlannerApp app) {
 		super(Component.literal("SkyBlock Planner"));
-		this.data = data;
-		this.pins = pins;
-		this.search = search;
-		this.results = data.search(search);
-		String first = search.isEmpty() ? null : results.stream().findFirst().orElse(null);
-		this.selected = first != null ? first : pins.names().stream().findFirst().orElse(null);
-	}
-
-	@Override
-	protected void init() {
-		int x = MARGIN;
-		if (!catacombs) {
-			EditBox box = new EditBox(font, x, 8, listWidth(), 18, Component.literal("Search recipes"));
-			box.setHint(Component.literal("Search recipes"));
-			box.setValue(search);
-			box.setResponder(this::search);
-			addRenderableWidget(box);
-			setInitialFocus(box);
-		}
-		int right = width - MARGIN;
-		addRenderableWidget(Button.builder(Component.literal(catacombs ? "Recipes" : "Catacombs"), button -> {
-			catacombs = !catacombs;
-			detailScroll = 0;
-			rebuildWidgets();
-		}).bounds(right - 70, 7, 70, 20).build());
-		if (!catacombs && selected != null) {
-			addRenderableWidget(Button.builder(Component.literal(pins.has(selected) ? "Unpin" : "Pin"), button -> {
-				try {
-					pins.toggle(selected);
-				} catch (IOException e) {
-					button.setMessage(Component.literal("Not saved"));
-					return;
-				}
-				rebuildWidgets();
-			}).bounds(right - 144, 7, 70, 20).build());
-		}
-		updateDetails();
-	}
-
-	private void search(String text) {
-		if (text.equals(search)) return;
-		search = text;
-		results = data.search(text);
-		resultScroll = 0;
-	}
-
-	public void select(String name) {
-		selected = name;
-		detailScroll = 0;
-		rebuildWidgets();
-	}
-
-	@Override
-	public void tick() {
-		// The inventory can change while the planner is open.
-		updateDetails();
-	}
-
-	private void updateDetails() {
-		List<Line> lines = new ArrayList<>();
-		if (catacombs) {
-			lines.add(new Line("Catacombs floors", Colors.TITLE, 0));
-			for (PlannerData.Floor floor : data.floors()) {
-				String needs = floor.catacombs() > 0
-						? "Catacombs " + floor.catacombs() + " (" + Format.number(data.catacombsXp(floor.catacombs())) + " XP)"
-						: "Combat " + floor.combat();
-				lines.add(new Line(floor.name() + ": " + needs, Colors.TEXT, 0));
-				lines.add(new Line(floor.boss(), Colors.DIM, 1));
-			}
-		} else if (selected != null) {
-			addRecipe(lines);
-		}
-		details = lines;
-		detailScroll = clamp(detailScroll, details.size());
-	}
-
-	private void addRecipe(List<Line> lines) {
-		PlannerData.Recipe recipe = data.recipe(selected);
-		lines.add(new Line(selected, Colors.tier(data.items().get(selected).tier()), 0));
-		if (recipe == null) {
-			lines.add(new Line("There is no single recipe to plan for this item.", Colors.DIM, 0));
-			return;
-		}
-		String how = recipe.type().equals("forge") ? "Forge, " + Format.duration(recipe.seconds()) : "Crafting";
-		lines.add(new Line(how + (recipe.count() > 1 ? ", makes " + recipe.count() : ""), Colors.DIM, 0));
-		if (recipe.requires() != null) lines.add(new Line("Requires " + recipe.requires(), Colors.DIM, 0));
-
-		Materials.Plan plan = Materials.plan(data, selected, 1, Inventory.count(data));
-		lines.add(new Line("", Colors.TEXT, 0));
-		lines.add(new Line("Recipe", Colors.TITLE, 0));
-		for (Materials.Node child : plan.root().children()) addNode(lines, child, 0);
-		lines.add(new Line("", Colors.TEXT, 0));
-		lines.add(new Line(plan.missing().isEmpty() ? "You carry everything for this" : "Still missing", plan.missing().isEmpty() ? Colors.DONE : Colors.TITLE, 0));
-		plan.missing().forEach((name, count) -> lines.add(new Line(Format.number(count) + "x " + name, Colors.TEXT, 0)));
-	}
-
-	private static void addNode(List<Line> lines, Materials.Node node, int indent) {
-		String count = Format.number(node.have()) + "/" + Format.number(node.need());
-		lines.add(new Line(count + " " + node.name(), node.done() ? Colors.DONE : Colors.TEXT, indent));
-		for (Materials.Node child : node.children()) addNode(lines, child, indent + 1);
-	}
-
-	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		int left = MARGIN;
-		if (catacombs) {
-			graphics.text(font, title, MARGIN, 13, Colors.TITLE);
-		} else {
-			graphics.fill(MARGIN, TOP, MARGIN + listWidth(), height - MARGIN, Colors.PANEL);
-			int hovered = resultAt(mouseX, mouseY);
-			graphics.enableScissor(MARGIN, TOP, MARGIN + listWidth(), height - MARGIN);
-			for (int i = resultScroll; i < Math.min(results.size(), resultScroll + rows()); i++) {
-				int y = TOP + (i - resultScroll) * ROW;
-				String name = results.get(i);
-				if (name.equals(selected)) graphics.fill(MARGIN, y, MARGIN + listWidth(), y + ROW, Colors.SELECTED);
-				else if (i == hovered) graphics.fill(MARGIN, y, MARGIN + listWidth(), y + ROW, Colors.HOVERED);
-				graphics.text(font, (pins.has(name) ? "★ " : "") + name, MARGIN + 4, y + 2, Colors.tier(data.items().get(name).tier()));
-			}
-			graphics.disableScissor();
-			if (results.isEmpty()) graphics.text(font, "Nothing found", MARGIN + 4, TOP + 2, Colors.DIM);
-			left += listWidth() + MARGIN;
-		}
-
-		graphics.fill(left, TOP, width - MARGIN, height - MARGIN, Colors.PANEL);
-		graphics.enableScissor(left, TOP, width - MARGIN, height - MARGIN);
-		for (int i = detailScroll; i < Math.min(details.size(), detailScroll + rows()); i++) {
-			Line line = details.get(i);
-			graphics.text(font, line.text, left + 4 + line.indent * 8, TOP + 2 + (i - detailScroll) * ROW, line.color);
-		}
-		graphics.disableScissor();
-		if (details.isEmpty()) graphics.text(font, "Choose a recipe on the left", left + 4, TOP + 2, Colors.DIM);
-		super.extractRenderState(graphics, mouseX, mouseY, delta);
-	}
-
-	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		int index = resultAt(event.x(), event.y());
-		if (index >= 0) {
-			select(results.get(index));
-			return true;
-		}
-		return super.mouseClicked(event, doubleClick);
-	}
-
-	@Override
-	public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-		int by = (int) Math.round(-vertical * 3);
-		if (!catacombs && x < MARGIN + listWidth()) resultScroll = clamp(resultScroll + by, results.size());
-		else detailScroll = clamp(detailScroll + by, details.size());
-		return true;
+		this.app = app;
 	}
 
 	@Override
@@ -192,21 +28,168 @@ public final class PlannerScreen extends Screen {
 		return false;
 	}
 
-	private int resultAt(double x, double y) {
-		if (catacombs || x < MARGIN || x >= MARGIN + listWidth() || y < TOP || y >= height - MARGIN) return -1;
-		int index = resultScroll + (int) (y - TOP) / ROW;
-		return index < results.size() ? index : -1;
+	@Override
+	public void removed() {
+		app.stopDragging();
+		if (shown == null) return;
+		shown.setFocus(false);
+		shown.visible(false);
+		shown = null;
 	}
 
-	private int clamp(int scroll, int size) {
-		return Math.max(0, Math.min(scroll, size - rows()));
+	// ---- Drawing ----
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float delta) {
+		graphics.fill(0, 0, width, height, 0x60000000);
 	}
 
-	private int rows() {
-		return Math.max(1, (height - MARGIN - TOP) / ROW);
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float delta) {
+		super.extractRenderState(graphics, x, y, delta);
+		if (shown == null && app.planner() != null) {
+			shown = app.planner();
+			app.placePlanner();
+			shown.visible(true);
+			shown.setFocus(true);
+		}
+		Ui ui = new Ui(graphics);
+		if (shown == null || !shown.painted()) {
+			drawStart(ui);
+		} else {
+			app.placePlanner();
+			shown.draw(graphics);
+		}
+		app.drawOverlays(graphics);
+		ui.end();
+		PageView under = pressed != null ? pressed : app.at(mouseX, mouseY);
+		if (under != null) graphics.requestCursor(under.getCursorType());
 	}
 
-	private int listWidth() {
-		return Math.min(180, width * 2 / 5);
+	private void drawStart(Ui ui) {
+		String status = ui.cut(app.status(), ui.width - ui.px(80), 12, false);
+		int w = Math.max(ui.px(420), ui.textWidth(status, 12, false) + ui.px(48));
+		int h = ui.px(app.failed() ? 104 : 96);
+		int x = (ui.width - w) / 2;
+		int y = (ui.height - h) / 2;
+		ui.box(x, y, w, h, ui.px(12), Ui.CARD, Ui.EDGE);
+		x += ui.px(24);
+		ui.text(app.failed() ? "The planner did not start" : "The planner is starting", x, y + ui.px(26), 14, true, Ui.TEXT);
+		ui.text(status, x, y + ui.px(50), 12, false, Ui.MUTED);
+		if (app.failed()) {
+			ui.text(app.advice(), x, y + ui.px(74), 12, false, Ui.MUTED);
+		} else if (app.progress() >= 0) {
+			ui.progress(x, y + ui.px(72), w - ui.px(48), app.progress());
+		}
+	}
+
+	// ---- Mouse ----
+
+	private double pixels(double position) {
+		return position * minecraft.getWindow().getGuiScale();
+	}
+
+	@Override
+	public void mouseMoved(double x, double y) {
+		double oldX = mouseX;
+		double oldY = mouseY;
+		mouseX = pixels(x);
+		mouseY = pixels(y);
+		if (pressed != null && app.dragging()) {
+			app.drag(mouseX - oldX, mouseY - oldY);
+			return;
+		}
+		PageView page = pressed != null ? pressed : app.at(mouseX, mouseY);
+		if (page != null) page.mouseMoved(mouseX, mouseY);
+		// The page under it should not keep anything highlighted.
+		if (shown != null && page != shown) shown.mouseMoved(-1, -1);
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+		mouseX = pixels(event.x());
+		mouseY = pixels(event.y());
+		PageView page = app.at(mouseX, mouseY);
+		if (page == null) return false;
+		switch (event.button()) {
+			case InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOUSE_BUTTON_MIDDLE, InputConstants.MOUSE_BUTTON_RIGHT -> {
+				app.stopDragging();
+				pressed = page;
+				page.mouseMoved(mouseX, mouseY);
+				page.mousePressed(mouseX, mouseY, event, twice);
+			}
+			case InputConstants.MOUSE_BUTTON_4 -> press("historyBack");
+			case InputConstants.MOUSE_BUTTON_5 -> press("historyForward");
+			default -> {
+			}
+		}
+		return true;
+	}
+
+	private void press(String button) {
+		if (shown != null) shown.executeJavaScript("document.getElementById('" + button + "')?.click()", PageServer.ORIGIN, 0);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		app.stopDragging();
+		if (pressed == null) return false;
+		pressed.mouseReleased(pixels(event.x()), pixels(event.y()), event);
+		pressed = null;
+		return true;
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double sideways, double amount) {
+		if (Minecraft.getInstance().hasControlDown()) {
+			app.zoom((int) Math.signum(amount));
+			return true;
+		}
+		PageView page = app.at(pixels(x), pixels(y));
+		if (page == null) return false;
+		page.mouseScrolled(pixels(x), pixels(y), amount);
+		return true;
+	}
+
+	// ---- Keyboard ----
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (event.isEscape()) {
+			onClose();
+			return true;
+		}
+		if (event.hasControlDown()) {
+			switch (event.key()) {
+				case InputConstants.KEY_EQUALS, InputConstants.KEY_ADD -> {
+					app.zoom(1);
+					return true;
+				}
+				case InputConstants.KEY_MINUS -> {
+					app.zoom(-1);
+					return true;
+				}
+				case InputConstants.KEY_0 -> {
+					app.zoom(0);
+					return true;
+				}
+				default -> {
+				}
+			}
+		}
+		if (shown != null) shown.keys().pressed(event);
+		return true;
+	}
+
+	@Override
+	public boolean keyReleased(KeyEvent event) {
+		if (shown != null) shown.keys().released(event);
+		return true;
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (shown != null) shown.keys().typed(event);
+		return true;
 	}
 }
