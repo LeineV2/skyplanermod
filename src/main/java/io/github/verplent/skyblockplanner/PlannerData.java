@@ -1,0 +1,135 @@
+package io.github.verplent.skyblockplanner;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** The planner's data. scripts/export-data.js writes the JSON from the desktop planner. */
+public final class PlannerData {
+	private static final int FORMAT = 1;
+
+	/** @param seconds how long the Forge takes, 0 for crafting */
+	public record Recipe(String type, Map<String, Integer> ingredients, int count, int seconds, String requires) {
+	}
+
+	/** @param ids the SkyBlock ids of the item, empty for things that are not items */
+	public record Item(List<String> ids, String tier, List<Recipe> recipes) {
+		public Item {
+			ids = ids == null ? List.of() : ids;
+			tier = tier == null ? "COMMON" : tier;
+			recipes = recipes == null ? List.of() : recipes;
+		}
+	}
+
+	public record Floor(String name, String boss, int combat, int catacombs) {
+	}
+
+	private record ItemFile(int format, Map<String, Item> items) {
+	}
+
+	private record CatacombsFile(int format, List<Floor> floors, List<Long> levels) {
+	}
+
+	private final Map<String, Item> items;
+	private final List<Floor> floors;
+	private final List<Long> levels;
+	private final List<String> craftable;
+
+	private PlannerData(ItemFile items, CatacombsFile catacombs) {
+		if (items.format != FORMAT || catacombs.format != FORMAT) {
+			throw new JsonParseException("The planner data has another format than this version reads");
+		}
+		this.items = items.items;
+		this.floors = catacombs.floors;
+		this.levels = catacombs.levels;
+		this.craftable = this.items.entrySet().stream()
+				.filter(entry -> !entry.getValue().recipes().isEmpty())
+				.map(Map.Entry::getKey).toList();
+	}
+
+	public static PlannerData load() {
+		return new PlannerData(read("items.json", ItemFile.class), read("catacombs.json", CatacombsFile.class));
+	}
+
+	private static <T> T read(String file, Class<T> type) {
+		try (InputStream in = PlannerData.class.getResourceAsStream("/planner-data/" + file)) {
+			if (in == null) throw new IOException("Missing planner-data/" + file);
+			return new Gson().fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), type);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	public Map<String, Item> items() {
+		return items;
+	}
+
+	public List<Floor> floors() {
+		return floors;
+	}
+
+	/** The Catacombs XP from level 0 up to the given level. */
+	public long catacombsXp(int level) {
+		return levels.stream().limit(level).mapToLong(Long::longValue).sum();
+	}
+
+	/** Every item with a recipe whose name has all the words, names that start with the text first. */
+	public List<String> search(String text) {
+		String query = text.toLowerCase(Locale.ROOT).trim();
+		if (query.isEmpty()) return craftable;
+		String[] words = query.split("\\s+");
+		List<String> found = new ArrayList<>();
+		for (String name : craftable) {
+			String lower = name.toLowerCase(Locale.ROOT);
+			boolean all = true;
+			for (String word : words) all &= lower.contains(word);
+			if (all) found.add(name);
+		}
+		found.sort(Comparator.comparing((String name) -> !name.toLowerCase(Locale.ROOT).startsWith(query)));
+		return found;
+	}
+
+	/**
+	 * The recipe that makes the item out of something else. Recipes that only unpack a block (Block of Iron to Iron
+	 * Ingot) or change the item itself are left out, because they would count in circles.
+	 */
+	public Recipe recipe(String name) {
+		Item item = items.get(name);
+		// Every enchantment has this name, so there is no telling which recipe is meant.
+		if (item == null || name.equals("Enchanted Book")) return null;
+		for (Recipe recipe : item.recipes()) {
+			if (!recipe.ingredients().containsKey(name) && !unpacks(name, recipe)) return recipe;
+		}
+		return null;
+	}
+
+	private boolean unpacks(String name, Recipe recipe) {
+		if (recipe.ingredients().size() != 1) return false;
+		var only = recipe.ingredients().entrySet().iterator().next();
+		Item source = items.get(only.getKey());
+		return only.getValue() < recipe.count() && source != null
+				&& source.recipes().stream().anyMatch(back -> back.ingredients().containsKey(name));
+	}
+
+	/** Turns counts by SkyBlock id into counts by the names that the recipes use. */
+	public Map<String, Long> byName(Map<String, Long> countsById) {
+		Map<String, Long> result = new LinkedHashMap<>();
+		if (countsById.isEmpty()) return result;
+		items.forEach((name, item) -> {
+			long sum = 0;
+			for (String id : item.ids()) sum += countsById.getOrDefault(id, 0L);
+			if (sum > 0) result.put(name, sum);
+		});
+		return result;
+	}
+}
