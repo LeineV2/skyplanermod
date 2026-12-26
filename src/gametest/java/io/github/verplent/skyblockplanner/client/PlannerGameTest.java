@@ -63,6 +63,7 @@ public final class PlannerGameTest implements FabricClientGameTest {
 					Style.EMPTY.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("skyblock-planner", "semibold_42"))))));
 			check(width > 150, "The planner's font was not loaded");
 
+			mouseIsWhereItLooks();
 			everyPageOpens();
 			keyboardAndMouse();
 			timerAndPopups();
@@ -71,6 +72,41 @@ public final class PlannerGameTest implements FabricClientGameTest {
 			settle();
 			context.takeScreenshot("playing");
 			openings();
+		}
+	}
+
+	/** Points at the same place of the picture in many sizes, and asks the page where the mouse is. */
+	private void mouseIsWhereItLooks() {
+		ask("addEventListener('mousemove', (event) => { window.mouseAt = [event.clientX / innerWidth, event.clientY / innerHeight]; }, true); return {};");
+		int[][] sizes = {{2560, 1440}, {2540, 1389}, {1366, 768}, {854, 480}, {1920, 1080}};
+		int[] guiScales = {3, 3, 2, 0, 0};
+		for (int i = 0; i < sizes.length; i++) {
+			int guiScale = guiScales[i];
+			context.getInput().resizeWindow(sizes[i][0], sizes[i][1]);
+			context.runOnClient(client -> {
+				client.options.guiScale().set(guiScale);
+				client.resizeGui();
+			});
+			for (int zoom : new int[] {1, 0}) {
+				context.runOnClient(client -> app().zoom(zoom));
+				settle();
+				PageView page = context.computeOnClient(client -> app().planner());
+				for (double part : new double[] {0.1, 0.9}) {
+					double x = Math.floor(page.width * part);
+					double y = Math.floor(page.height * part);
+					context.getInput().setCursorPos(page.x + x - 9, page.y + y - 9);
+					context.waitTicks(2);
+					context.getInput().setCursorPos(page.x + x, page.y + y);
+					context.waitTicks(4);
+					var at = ask("return { at: window.mouseAt };").getAsJsonArray("at");
+					double off = Math.max(Math.abs(at.get(0).getAsDouble() * page.width - x), Math.abs(at.get(1).getAsDouble() * page.height - y));
+					String place = sizes[i][0] + "x" + sizes[i][1] + ", zoom " + zoom + ", " + part;
+					System.out.println("Mouse at " + place + " is off by " + off);
+					check(off <= 2.5, "The mouse is " + off + " pixels off at " + place);
+				}
+				int[] painted = context.computeOnClient(client -> page.paintedSize());
+				check(painted[0] == page.width && painted[1] == page.height, "The page was painted in " + painted[0] + "x" + painted[1]);
+			}
 		}
 	}
 
@@ -253,9 +289,9 @@ public final class PlannerGameTest implements FabricClientGameTest {
 	private void click(String element) {
 		JsonObject at = ask("""
 				const box = document.querySelector(%s).getBoundingClientRect();
-				return { x: (box.x + box.width / 2) * devicePixelRatio, y: (box.y + box.height / 2) * devicePixelRatio };""".formatted(new Gson().toJson(element)));
-		double[] corner = context.computeOnClient(client -> new double[] {app().planner().x, app().planner().y});
-		context.getInput().setCursorPos(corner[0] + at.get("x").getAsDouble(), corner[1] + at.get("y").getAsDouble());
+				return { x: (box.x + box.width / 2) / innerWidth, y: (box.y + box.height / 2) / innerHeight };""".formatted(new Gson().toJson(element)));
+		PageView page = context.computeOnClient(client -> app().planner());
+		context.getInput().setCursorPos(page.x + at.get("x").getAsDouble() * page.width, page.y + at.get("y").getAsDouble() * page.height);
 		context.waitTicks(2);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(2);

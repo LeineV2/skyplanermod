@@ -85,16 +85,23 @@ public final class PlannerScreen extends Screen {
 
 	// ---- Mouse ----
 
-	private double pixels(double position) {
-		return position * minecraft.getWindow().getGuiScale();
+	/** The game rounds its size in GUI pixels up, so multiplying by the GUI scale would be a bit off. */
+	private double pixelsX(double x) {
+		var window = minecraft.getWindow();
+		return x * window.getWidth() / window.getGuiScaledWidth();
+	}
+
+	private double pixelsY(double y) {
+		var window = minecraft.getWindow();
+		return y * window.getHeight() / window.getGuiScaledHeight();
 	}
 
 	@Override
 	public void mouseMoved(double x, double y) {
 		double oldX = mouseX;
 		double oldY = mouseY;
-		mouseX = pixels(x);
-		mouseY = pixels(y);
+		mouseX = pixelsX(x);
+		mouseY = pixelsY(y);
 		if (pressed != null && app.dragging()) {
 			app.drag(mouseX - oldX, mouseY - oldY);
 			return;
@@ -107,8 +114,8 @@ public final class PlannerScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-		mouseX = pixels(event.x());
-		mouseY = pixels(event.y());
+		mouseX = pixelsX(event.x());
+		mouseY = pixelsY(event.y());
 		PageView page = app.at(mouseX, mouseY);
 		if (page == null) return false;
 		switch (event.button()) {
@@ -134,7 +141,7 @@ public final class PlannerScreen extends Screen {
 	public boolean mouseReleased(MouseButtonEvent event) {
 		app.stopDragging();
 		if (pressed == null) return false;
-		pressed.mouseReleased(pixels(event.x()), pixels(event.y()), event);
+		pressed.mouseReleased(pixelsX(event.x()), pixelsY(event.y()), event);
 		pressed = null;
 		return true;
 	}
@@ -145,9 +152,9 @@ public final class PlannerScreen extends Screen {
 			app.zoom((int) Math.signum(amount));
 			return true;
 		}
-		PageView page = app.at(pixels(x), pixels(y));
+		PageView page = app.at(pixelsX(x), pixelsY(y));
 		if (page == null) return false;
-		page.mouseScrolled(pixels(x), pixels(y), amount);
+		page.mouseScrolled(pixelsX(x), pixelsY(y), amount);
 		return true;
 	}
 

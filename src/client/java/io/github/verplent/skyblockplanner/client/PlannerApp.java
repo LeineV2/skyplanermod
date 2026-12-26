@@ -150,6 +150,7 @@ public final class PlannerApp {
 
 	private void loaded(PageView page) {
 		loaded.add(page);
+		page.applyScale();
 		if (page == planner) sendSearch();
 	}
 

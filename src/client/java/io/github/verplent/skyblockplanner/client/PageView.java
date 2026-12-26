@@ -23,6 +23,10 @@ import org.lwjgl.system.MemoryUtil;
 /**
  * One of the planner's pages in the embedded browser. In addition to what MCEF's browser does, it can be scaled, shows
  * the lists of drop-down menus, and only copies the part of the page that has changed.
+ *
+ * <p>One pixel of the window is always one of the browser's own pixels, and the scale is the page's zoom. The browser
+ * could also be told that the screen has that scale, but on some desktops it paints in the screen's real scale anyway,
+ * and then the mouse is not where the page thinks.
  */
 final class PageView extends MCEFBrowserImpl {
 	private final Layer page = new Layer();
@@ -44,23 +48,27 @@ final class PageView extends MCEFBrowserImpl {
 		this.width = width;
 		this.height = height;
 		this.scale = scale;
-		browserRect.setBounds(0, 0, logical(width), logical(height));
+		browserRect.setBounds(0, 0, width, height);
 		setCloseAllowed();
 		createImmediately();
 		setWindowlessFrameRate(60);
 	}
 
-	private int logical(int pixels) {
-		return Math.max(1, (int) Math.ceil(pixels / scale));
-	}
-
 	/** @param scale how many pixels of the window one pixel of the page takes */
 	void size(int width, int height, float scale) {
-		if (width == this.width && height == this.height && scale == this.scale) return;
+		if (scale != this.scale) {
+			this.scale = scale;
+			applyScale();
+		}
+		if (width == this.width && height == this.height) return;
 		this.width = width;
 		this.height = height;
-		this.scale = scale;
-		resize(logical(width), logical(height));
+		resize(width, height);
+	}
+
+	/** The browser forgets the zoom of a page that it has not loaded yet. */
+	void applyScale() {
+		setZoomLevel(Math.log(scale) / Math.log(1.2)); // Each level is 20 percent larger.
 	}
 
 	/** A page that is not visible keeps running, but is not copied to the graphics card. */
@@ -78,6 +86,11 @@ final class PageView extends MCEFBrowserImpl {
 		return px >= x && py >= y && px < x + width && py < y + height;
 	}
 
+	/** The size of the picture that the browser painted. */
+	int[] paintedSize() {
+		return new int[] {page.texture.getWidth(0), page.texture.getHeight(0)};
+	}
+
 	boolean painted() {
 		return page.view != null;
 	}
@@ -91,30 +104,26 @@ final class PageView extends MCEFBrowserImpl {
 	// ---- Mouse, in pixels of the window ----
 
 	void mouseMoved(double px, double py) {
-		onMouseMoved(toPage(px - x), toPage(py - y));
+		onMouseMoved((int) Math.floor(px - x), (int) Math.floor(py - y));
 	}
 
 	void mousePressed(double px, double py, MouseButtonEvent event, boolean twice) {
-		onMouseClicked(new MouseButtonEvent(toPage(px - x), toPage(py - y), event.buttonInfo()), twice);
+		onMouseClicked(new MouseButtonEvent(Math.floor(px - x), Math.floor(py - y), event.buttonInfo()), twice);
 	}
 
 	void mouseReleased(double px, double py, MouseButtonEvent event) {
-		onMouseReleased(new MouseButtonEvent(toPage(px - x), toPage(py - y), event.buttonInfo()));
+		onMouseReleased(new MouseButtonEvent(Math.floor(px - x), Math.floor(py - y), event.buttonInfo()));
 	}
 
 	void mouseScrolled(double px, double py, double amount) {
-		onMouseScrolled(toPage(px - x), toPage(py - y), amount);
-	}
-
-	private int toPage(double pixels) {
-		return (int) Math.floor(pixels / scale);
+		onMouseScrolled((int) Math.floor(px - x), (int) Math.floor(py - y), amount);
 	}
 
 	// ---- What the browser asks and tells ----
 
 	@Override
 	public boolean getScreenInfo(CefBrowser browser, CefScreenInfo info) {
-		info.Set(scale, 32, 8, false, browserRect.getBounds(), browserRect.getBounds());
+		info.Set(1, 32, 8, false, browserRect.getBounds(), browserRect.getBounds());
 		return true;
 	}
 
@@ -144,9 +153,9 @@ final class PageView extends MCEFBrowserImpl {
 
 	/** The graphics have to be in pixels of the window. */
 	void draw(GuiGraphicsExtractor graphics) {
-		page.draw(graphics, x, y);
+		page.draw(graphics, x, y, width, height);
 		Rectangle place = listPlace;
-		if (listOpen && place != null) list.draw(graphics, x + Math.round(place.x * scale), y + Math.round(place.y * scale));
+		if (listOpen && place != null) list.draw(graphics, x + place.x, y + place.y, place.width, place.height);
 	}
 
 	@Override
@@ -222,10 +231,12 @@ final class PageView extends MCEFBrowserImpl {
 			}
 		}
 
-		void draw(GuiGraphicsExtractor graphics, int x, int y) {
+		/** Always fills the whole place, because that is what the mouse goes by. */
+		void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
 			if (view == null) return;
-			graphics.blit(view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST),
-					x, y, x + texture.getWidth(0), y + texture.getHeight(0), 0, 1, 0, 1);
+			boolean exact = texture.getWidth(0) == width && texture.getHeight(0) == height;
+			graphics.blit(view, RenderSystem.getSamplerCache().getClampToEdge(exact ? FilterMode.NEAREST : FilterMode.LINEAR),
+					x, y, x + width, y + height, 0, 1, 0, 1);
 		}
 
 		void close() {
