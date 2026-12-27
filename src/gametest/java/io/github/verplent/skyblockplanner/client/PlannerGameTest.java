@@ -22,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import org.lwjgl.sdl.SDLKeyboard;
 
 /** Uses the planner in the real game, in a world of its own. */
 public final class PlannerGameTest implements FabricClientGameTest {
@@ -151,6 +152,7 @@ public final class PlannerGameTest implements FabricClientGameTest {
 	}
 
 	private void keyboardAndMouse() {
+		getsLetters();
 		click("#v7query");
 		context.getInput().typeChars("diamondx");
 		press(InputConstants.KEY_BACKSPACE);
@@ -185,6 +187,7 @@ public final class PlannerGameTest implements FabricClientGameTest {
 		context.takeScreenshot("question");
 		context.clickScreenButton("gui.yes");
 		context.waitForScreen(PlannerScreen.class);
+		getsLetters();
 		check(ask("return { answer: window.answer };").get("answer").getAsBoolean(), "The page got no answer");
 		ask("document.getElementById('nucleusNav')?.click(); [...document.querySelectorAll('.side button')].find((b) => /nucleus/i.test(b.textContent))?.click(); return {};");
 		settle();
@@ -246,6 +249,7 @@ public final class PlannerGameTest implements FabricClientGameTest {
 		bind(InputConstants.UNKNOWN);
 		context.setScreen(() -> null);
 		check(!opensWithRightShift(), "The key still works after it was removed in the controls");
+		bind(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_RSHIFT));
 	}
 
 	private void bind(InputConstants.Key key) {
@@ -260,8 +264,7 @@ public final class PlannerGameTest implements FabricClientGameTest {
 
 	private boolean opensWithRightShift() {
 		context.waitTicks(2);
-		context.getInput().holdKeyFor(InputConstants.KEY_RSHIFT, 2);
-		context.waitTicks(2);
+		press(InputConstants.KEY_RSHIFT); // Only a short tap.
 		return context.computeOnClient(client -> client.gui.screen() instanceof PlannerScreen);
 	}
 
@@ -283,6 +286,11 @@ public final class PlannerGameTest implements FabricClientGameTest {
 	private void close() {
 		press(InputConstants.KEY_ESCAPE);
 		context.waitFor(client -> client.gui.screen() == null);
+	}
+
+	/** The letters of a test always arrive. Those of a real keyboard only do while the game has asked the system for them. */
+	private void getsLetters() {
+		check(context.computeOnClient(client -> SDLKeyboard.SDL_TextInputActive(client.getWindow().handle())), "The planner would not get letters from a real keyboard");
 	}
 
 	/** The ticks of a test can be much shorter than in the game, but the browser needs real time. */

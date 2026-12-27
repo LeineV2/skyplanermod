@@ -35,6 +35,7 @@ final class PageView extends MCEFBrowserImpl {
 	private volatile Rectangle listPlace;
 	private volatile boolean listOpen;
 	private volatile boolean visible = true;
+	private volatile boolean focused;
 	private float scale = 1;
 	private PageKeys keys;
 	/** Where the page is in the window, in pixels. */
@@ -93,6 +94,17 @@ final class PageView extends MCEFBrowserImpl {
 
 	boolean painted() {
 		return page.view != null;
+	}
+
+	/**
+	 * The browser reports every focus back, and its library answers that by setting the focus again. Without this check
+	 * that goes on until the stack is full, which can take the whole game down.
+	 */
+	@Override
+	public void setFocus(boolean focus) {
+		if (focused == focus) return;
+		focused = focus;
+		super.setFocus(focus);
 	}
 
 	/** Only once the page has loaded. */

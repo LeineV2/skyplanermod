@@ -129,6 +129,7 @@ def newerBuild = tasks.register('newerBuild', Zip) {
 
 tasks.register('runLoaderGameTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
 	dependsOn newerBuild
+	doNotTrackState('It always runs, and the browser can leave files behind that Gradle cannot read.')
 	mods.setFrom(project(':loader').tasks.named('jar'), testJar, configurations.productionRuntimeMods)
 	runDir = layout.buildDirectory.dir('run/loaderGameTest')
 	useXVFB = false
@@ -140,5 +141,6 @@ tasks.register('runLoaderGameTest', net.fabricmc.loom.task.prod.ClientProduction
 	doFirst {
 		// Everything but the browser, which is a large download.
 		['config/skyblock-planner', 'config/mcef-modern/cache', 'saves', 'screenshots'].each { folder.get().dir(it).asFile.deleteDir() }
+		folder.get().file('options.txt').asFile.delete()
 	}
 }

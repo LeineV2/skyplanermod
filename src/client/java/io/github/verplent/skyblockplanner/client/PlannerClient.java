@@ -25,7 +25,9 @@ public final class PlannerClient implements ClientModInitializer {
 	private static PlannerData data;
 	private static PlannerApp app;
 
-	private KeyMapping key;
+	private static KeyMapping key;
+	/** The key went down while playing, since the last tick. */
+	private static boolean tapped;
 	private boolean wasDown;
 	private boolean wasPlaying;
 	private boolean wasInControls;
@@ -88,13 +90,25 @@ public final class PlannerClient implements ClientModInitializer {
 	 * at the key itself, and the planner then opens in place of the other menu.
 	 */
 	private boolean keyPressed(Minecraft client) {
-		boolean pressed = false;
+		boolean pressed = tapped;
+		tapped = false;
 		while (key.consumeClick()) pressed = true;
-		InputConstants.Key bound = key.isUnbound() ? key.getDefaultKey() : KeyMappingHelper.getBoundKeyOf(key);
-		boolean down = !(key.isUnbound() && app.isWithoutKey()) && bound.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(bound.getValue());
+		boolean down = keyboardKey() != null && InputConstants.isKeyDown(keyboardKey());
 		pressed |= down && !wasDown && wasPlaying;
 		wasDown = down;
 		return pressed && !(client.gui.screen() instanceof PlannerScreen);
+	}
+
+	/** The key of the keyboard that opens the planner, or null. */
+	private static Integer keyboardKey() {
+		if (key.isUnbound() && app.isWithoutKey()) return null;
+		InputConstants.Key bound = key.isUnbound() ? key.getDefaultKey() : KeyMappingHelper.getBoundKeyOf(key);
+		return bound.getType() == InputConstants.Type.KEYBOARD ? bound.getValue() : null;
+	}
+
+	/** Called for every key that goes down. */
+	public static void keyDown(int code) {
+		if (key != null && Minecraft.getInstance().gui.screen() == null && Integer.valueOf(code).equals(keyboardKey())) tapped = true;
 	}
 
 	private int openNextTick(String search) {
