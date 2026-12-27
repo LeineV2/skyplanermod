@@ -7,7 +7,7 @@
   "authors": ["verplent"],
   "contact": {
     "homepage": "https://github.com/verplent/skyblock-planner",
-    "sources": "https://github.com/verplent/skyblock-planner-mod"
+    "sources": "https://github.com/verplent/skyplanermod"
   },
   "license": "MIT",
   "environment": "client",

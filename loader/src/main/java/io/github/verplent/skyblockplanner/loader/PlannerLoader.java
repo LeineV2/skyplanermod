@@ -40,7 +40,7 @@ public final class PlannerLoader implements LanguageAdapter {
 	private static final LogCategory LOG = LogCategory.createCustom("SkyBlockPlannerLoader");
 	private static final String NAME = "SkyBlock Planner Loader: ";
 	private static final String MOD = "skyblock-planner";
-	private static final String RELEASES = "https://github.com/verplent/skyblock-planner-mod/releases/";
+	private static final String RELEASES = "https://github.com/verplent/skyplanermod/releases/";
 	/** The test of the loader has its own builds. */
 	private static final String SOURCE = System.getProperty("skyblock-planner.builds");
 
