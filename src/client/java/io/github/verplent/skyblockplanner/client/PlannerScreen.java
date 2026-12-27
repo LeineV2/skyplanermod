@@ -17,6 +17,7 @@ public final class PlannerScreen extends Screen {
 	private PageView pressed;
 	private double mouseX;
 	private double mouseY;
+	private boolean swallow;
 
 	PlannerScreen(PlannerApp app) {
 		super(Component.literal("SkyBlock Planner"));
@@ -37,6 +38,7 @@ public final class PlannerScreen extends Screen {
 	@Override
 	public void removed() {
 		minecraft.textInputManager().stopTextInput(this);
+		OpenKey.chosen(null);
 		app.stopDragging();
 		if (shown == null) return;
 		shown.setFocus(false);
@@ -123,6 +125,10 @@ public final class PlannerScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
 		mouseX = pixelsX(event.x());
 		mouseY = pixelsY(event.y());
+		if (OpenKey.isChoosing() && event.button() != InputConstants.MOUSE_BUTTON_LEFT && event.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
+			OpenKey.chosen(InputConstants.Type.MOUSE.getOrCreate(event.button()));
+			return true;
+		}
 		PageView page = app.at(mouseX, mouseY);
 		if (page == null) return false;
 		switch (event.button()) {
@@ -169,6 +175,13 @@ public final class PlannerScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (OpenKey.isChoosing()) {
+			OpenKey.chosen(event.isEscape() ? null : InputConstants.getKey(event));
+			// The letter of this key is not for the page.
+			swallow = true;
+			return true;
+		}
+		swallow = false;
 		if (event.isEscape()) {
 			onClose();
 			return true;
@@ -203,6 +216,7 @@ public final class PlannerScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (swallow) return true;
 		if (shown != null) shown.keys().typed(event);
 		return true;
 	}

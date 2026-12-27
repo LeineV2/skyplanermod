@@ -72,6 +72,8 @@ public final class PlannerApp {
 	/** Why the planner does not start, or null. */
 	private String problem;
 	private boolean offline;
+	/** When the file shared with the desktop planner was last seen to change. */
+	private volatile long sharedModified;
 	private boolean maximized;
 	/** How far the user has moved the planner away from the middle. */
 	private int movedX;
@@ -149,6 +151,7 @@ public final class PlannerApp {
 		planner = page("index.html", 1280, 800);
 		planner.visible(false);
 		Thread.startVirtualThread(() -> updates.check());
+		Thread.startVirtualThread(this::watchShared);
 	}
 
 	private PageView page(String name, int width, int height) {
@@ -291,16 +294,24 @@ public final class PlannerApp {
 		dragged = null;
 	}
 
-	/** If the user wants no key for the planner. */
-	boolean isWithoutKey() {
-		return Boolean.TRUE.equals(settings.get("withoutKey", Boolean.class));
+	Settings settings() {
+		return settings;
 	}
 
-	void setWithoutKey(boolean without) {
-		save("withoutKey", without);
+	void showOpenKey() {
+		emit(planner, "open-key", OpenKey.state());
 	}
 
-	private void save(String name, Object value) {
+	/** The browser slows a page down while it is hidden, so the planner is told when the desktop app has saved. */
+	private void watchShared() {
+		Path desktop = SharedProgress.desktopFolder();
+		long modified = desktop == null ? 0 : new SharedProgress(desktop).modified();
+		if (modified != sharedModified) game(() -> emit(planner, "shared-changed", null));
+		sharedModified = modified;
+		CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS, Thread::startVirtualThread).execute(this::watchShared);
+	}
+
+	void save(String name, Object value) {
 		try {
 			settings.set(name, value);
 		} catch (IOException e) {
@@ -364,8 +375,17 @@ public final class PlannerApp {
 				return shared().read();
 			}
 			case "shared_write" -> {
-				return shared().write(args.getAsJsonObject("data"));
+				JsonObject data = args.getAsJsonObject("data");
+				// Pages from before the merging do not say which save they know.
+				long changed = args.has("after") ? shared().writeAfter(args.get("after").getAsLong(), data) : shared().write(data);
+				if (changed < 0) throw new PageServer.Refused("newer");
+				return changed;
 			}
+			case "open_key" -> {
+				return ask(OpenKey::state);
+			}
+			case "open_key_choose" -> game(OpenKey::choose);
+			case "open_key_reset" -> game(OpenKey::reset);
 			default -> throw new IllegalArgumentException("There is no command " + command);
 		}
 		return null;

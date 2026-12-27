@@ -12,8 +12,8 @@ import java.util.Locale;
 
 /**
  * The progress shared with the desktop planner, when it is installed: the file that its src-tauri/src/shared.rs keeps in
- * the app's folder. The pages keep what they save (localStorage) in it, see src/js/native.js of the desktop planner.
- * The newest save wins.
+ * the app's folder. The pages keep what they save (localStorage) in it and merge what both have changed, see
+ * src/js/shared-progress.js of the desktop planner.
  */
 public final class SharedProgress {
 	public static final String FILE = "shared-progress.json";
@@ -29,6 +29,8 @@ public final class SharedProgress {
 
 	/** Where the desktop planner keeps its files, as Tauri chooses it, or null if it is not installed. */
 	public static Path desktopFolder() {
+		String test = System.getProperty("skyblock-planner.desktop"); // The game test has a folder of its own.
+		if (test != null) return Path.of(test);
 		String system = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
 		String home = System.getProperty("user.home");
 		Path base;
@@ -64,6 +66,21 @@ public final class SharedProgress {
 
 	public long changed() {
 		return read().get("changed").getAsLong();
+	}
+
+	/** When the file was last written, to notice a save of the desktop planner without reading all of it. */
+	public long modified() {
+		return file.toFile().lastModified();
+	}
+
+	/**
+	 * Saves what a page has merged with an earlier save.
+	 *
+	 * @param after the number of that save
+	 * @return the number of the new save, or -1 if the file has a newer one by now
+	 */
+	public synchronized long writeAfter(long after, JsonObject data) throws IOException {
+		return changed() == after ? write(data) : -1;
 	}
 
 	/** Returns the number of the new save. It is always higher than the last one, even if a clock is behind. */
