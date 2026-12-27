@@ -33,6 +33,9 @@ class SharedProgressTest {
 		assertEquals(second, saved.get("changed").getAsLong());
 		assertEquals("game", saved.get("by").getAsString());
 		assertEquals(pins, saved.getAsJsonObject("data"));
+		assertEquals(-1, shared.writeAfter(first, sales));
+		assertEquals(saved, shared.read());
+		assertTrue(shared.writeAfter(second, sales) > second);
 		try (var files = Files.list(folder)) {
 			assertEquals(1, files.count()); // No file was left over.
 		}

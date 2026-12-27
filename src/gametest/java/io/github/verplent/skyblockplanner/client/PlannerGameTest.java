@@ -3,6 +3,9 @@ package io.github.verplent.skyblockplanner.client;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.verplent.skyblockplanner.SharedProgress;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +77,8 @@ public final class PlannerGameTest implements FabricClientGameTest {
 			keyboardAndMouse();
 			timerAndPopups();
 			sizes();
+			choosesTheKey();
+			sharesWithTheApp();
 			close();
 			settle();
 			context.takeScreenshot("playing");
@@ -252,6 +257,62 @@ public final class PlannerGameTest implements FabricClientGameTest {
 		bind(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_RSHIFT));
 	}
 
+	/** In the settings of the planner. */
+	private void choosesTheKey() {
+		ask("document.getElementById('settings').open = true; return {};");
+		click("#openKey");
+		settle();
+		check(openKey().contains("Press a key"), "The planner does not wait for a key: " + openKey());
+		context.takeScreenshot("choose-key");
+		press(InputConstants.KEY_ESCAPE);
+		check(openKey().equals("Right Shift"), "Escape did not keep the key: " + openKey());
+		click("#openKey");
+		settle();
+		press(InputConstants.KEY_K);
+		check(openKey().equals("K"), "The key was not changed: " + openKey());
+		context.takeScreenshot("chosen-key");
+		close();
+		check(!opensWith(InputConstants.KEY_RSHIFT), "The old key still opens the planner");
+		check(opensWith(InputConstants.KEY_K), "The new key does not open the planner");
+		close();
+		bind(InputConstants.UNKNOWN);
+		check(opensWith(InputConstants.KEY_K), "The new key is gone after another mod removed it");
+		ask("document.getElementById('settings').open = true; return {};");
+		click("#openKeyReset");
+		settle();
+		check(openKey().equals("Right Shift"), "The key was not reset: " + openKey());
+		ask("document.getElementById('settings').open = false; return {};");
+	}
+
+	private String openKey() {
+		context.waitTicks(4);
+		return ask("await new Promise((done) => setTimeout(done, 300)); return { text: document.getElementById('openKey').textContent };").get("text").getAsString();
+	}
+
+	/** Only gradlew runLoaderGameTest has a folder like the one of the desktop planner. */
+	private void sharesWithTheApp() {
+		if (System.getProperty("skyblock-planner.desktop") == null) return;
+		SharedProgress shared = new SharedProgress(SharedProgress.desktopFolder());
+		String key = "verplent-mining-planner-v2";
+		check(app().pins().contains("Divan's Drill"), "The pin of the app is missing: " + app().pins());
+		waitFor("the game's pin in the file", 30, client -> shared.read().getAsJsonObject("data").get(key).getAsString().contains("\"Titanium Drill DR-X555\",")
+				|| shared.read().getAsJsonObject("data").get(key).getAsString().contains(",\"Titanium Drill DR-X555\"]"));
+		close();
+		JsonObject data = shared.read().getAsJsonObject("data");
+		JsonObject state = new Gson().fromJson(data.get(key).getAsString(), JsonObject.class);
+		state.getAsJsonArray("pins").add("Gemstone Drill LT-522");
+		data.addProperty(key, state.toString());
+		try {
+			shared.write(data);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		// Also while the planner is closed, so that the pins on the screen are right.
+		waitFor("the app's new pin", 30, client -> app().pins().contains("Gemstone Drill LT-522"));
+		check(opensWith(InputConstants.KEY_RSHIFT), "The planner does not open");
+		settle();
+	}
+
 	private void bind(InputConstants.Key key) {
 		context.runOnClient(client -> {
 			for (KeyMapping mapping : client.options.keyMappings) {
@@ -263,8 +324,12 @@ public final class PlannerGameTest implements FabricClientGameTest {
 	}
 
 	private boolean opensWithRightShift() {
+		return opensWith(InputConstants.KEY_RSHIFT);
+	}
+
+	private boolean opensWith(int key) {
 		context.waitTicks(2);
-		press(InputConstants.KEY_RSHIFT); // Only a short tap.
+		press(key); // Only a short tap.
 		return context.computeOnClient(client -> client.gui.screen() instanceof PlannerScreen);
 	}
 

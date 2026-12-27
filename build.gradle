@@ -136,11 +136,19 @@ tasks.register('runLoaderGameTest', net.fabricmc.loom.task.prod.ClientProduction
 	jvmArgs.addAll(
 			'-Dfabric.client.gametest',
 			"-Dskyblock-planner.builds=${layout.buildDirectory.dir('loader-test/builds').get().asFile.toPath().toUri()}/".toString(),
-			'-Dskyblock-planner.expected=999.0.0')
+			'-Dskyblock-planner.expected=999.0.0',
+			"-Dskyblock-planner.desktop=${runDir.dir('desktop').get().asFile}".toString())
 	def folder = runDir
 	doFirst {
 		// Everything but the browser, which is a large download.
 		['config/skyblock-planner', 'config/mcef-modern/cache', 'saves', 'screenshots'].each { folder.get().dir(it).asFile.deleteDir() }
 		folder.get().file('options.txt').asFile.delete()
+		// Where the desktop planner would be, with one pin.
+		def desktop = folder.get().dir('desktop').asFile
+		desktop.deleteDir()
+		desktop.mkdirs()
+		def state = groovy.json.JsonOutput.toJson([selected: 'Titanium Drill DR-X555', pins: ["Divan's Drill"]])
+		new File(desktop, 'shared-progress.json').text = groovy.json.JsonOutput.toJson(
+				[changed: 1, by: 'app', data: ['verplent-mining-planner-v2': state]])
 	}
 }
