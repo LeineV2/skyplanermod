@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "io.github.verplent.skyblockplanner.gametest.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ThreadingImplMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
