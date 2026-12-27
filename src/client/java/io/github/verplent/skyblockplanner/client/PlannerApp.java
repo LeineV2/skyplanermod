@@ -43,7 +43,7 @@ import org.slf4j.LoggerFactory;
 public final class PlannerApp {
 	static final Logger LOGGER = LoggerFactory.getLogger("SkyBlock Planner");
 	private static final URI PLANNER_RELEASES = URI.create("https://github.com/verplent/skyblock-planner/releases/");
-	private static final String MOD_RELEASES = "https://github.com/verplent/skyblock-planner-mod/releases/latest";
+	private static final String MOD_RELEASES = "https://github.com/verplent/skyplanermod/releases/latest";
 	private static final Gson GSON = new Gson();
 
 	// The sizes of the timer and of one pop-up, from src-tauri/src/timer.rs and notifications.rs of the desktop planner.
