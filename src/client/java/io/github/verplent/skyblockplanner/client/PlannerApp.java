@@ -308,7 +308,7 @@ public final class PlannerApp {
 		long modified = desktop == null ? 0 : new SharedProgress(desktop).modified();
 		if (modified != sharedModified) game(() -> emit(planner, "shared-changed", null));
 		sharedModified = modified;
-		CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS, Thread::startVirtualThread).execute(this::watchShared);
+		CompletableFuture.delayedExecutor(250, TimeUnit.MILLISECONDS, Thread::startVirtualThread).execute(this::watchShared);
 	}
 
 	void save(String name, Object value) {

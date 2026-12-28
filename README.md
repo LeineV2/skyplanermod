@@ -16,7 +16,7 @@ On the first start, the mod downloads the browser that shows the planner (Chromi
 ## Use
 
 - **Right shift**, `/sp` or `/skyplanner` opens the planner. `/sp hyperion` searches for that right away. The key can be changed in the planner's settings, and also removed in the game's controls. If another mod opens its menu with the same key or takes it away, it still opens the planner.
-- **Your progress is the same in the desktop planner**, if that is installed. Changes go both ways while both are open, and nothing is lost if one was closed.
+- **Your progress is the same in the desktop planner**, if that is installed. Both use one small database, `shared-progress.json` in the app's folder. A change in one shows up in the other about a second later, and nothing is lost if one was closed.
 - **Escape** closes the planner. It stays on the page where you were.
 - **Ctrl and +, − or the mouse wheel** change the size, and **Ctrl and 0** goes back to the normal one.
 - **Pinned recipes** are also shown at the top left while you play, with the raw materials that are still missing. Only the items in your inventory count there.
@@ -25,7 +25,7 @@ On the first start, the mod downloads the browser that shows the planner (Chromi
 
 These are the pages of the desktop app, so everything in it is also here. Their updates arrive through the same update button. Updates of the mod itself arrive through the loader.
 
-Your progress is separate from the desktop app's. To take it along, use Export in the settings of the app and Import in those of the mod. The browser keeps it in `config/mcef-modern/cache`, everything else is in `config/skyblock-planner`.
+Without the desktop app, the browser keeps your progress in `config/mcef-modern/cache`, everything else is in `config/skyblock-planner`.
 
 ## Change the mod
 
