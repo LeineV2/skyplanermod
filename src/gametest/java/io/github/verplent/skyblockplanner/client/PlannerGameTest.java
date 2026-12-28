@@ -25,6 +25,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+//? if >=26.3
 import org.lwjgl.sdl.SDLKeyboard;
 
 /** Uses the planner in the real game, in a world of its own. */
@@ -355,6 +356,8 @@ public final class PlannerGameTest implements FabricClientGameTest {
 
 	/** The letters of a test always arrive. Those of a real keyboard only do while the game has asked the system for them. */
 	private void getsLetters() {
+		// With GLFW, before 26.3, the game always gets them.
+		//? if >=26.3
 		check(context.computeOnClient(client -> SDLKeyboard.SDL_TextInputActive(client.getWindow().handle())), "The planner would not get letters from a real keyboard");
 	}
 
