@@ -31,9 +31,14 @@ import org.cef.handler.CefLifeSpanHandlerAdapter;
 import org.cef.handler.CefRequestHandlerAdapter;
 import org.cef.misc.BoolRef;
 import org.cef.network.CefRequest;
+//? if >=26.3 {
 import org.lwjgl.sdl.SDLDialog;
 import org.lwjgl.sdl.SDL_DialogFileCallback;
 import org.lwjgl.system.MemoryUtil;
+//?} else {
+/*import org.lwjgl.PointerBuffer;
+import org.lwjgl.util.tinyfd.TinyFileDialogs;
+*///?}
 
 /** What a normal browser does around its pages: links, questions, and choosing and saving files. */
 final class PageEvents {
@@ -138,6 +143,7 @@ final class PageEvents {
 	}
 
 	/** Shows the system's own window for files. The answer is null if the user cancels it. */
+	//? if >=26.3 {
 	private static void chooseFile(CefDialogHandler.FileDialogMode mode, String name, Consumer<String> answer) {
 		Minecraft client = Minecraft.getInstance();
 		client.execute(() -> {
@@ -160,4 +166,17 @@ final class PageEvents {
 			}
 		});
 	}
+	//?} else {
+	/*private static void chooseFile(CefDialogHandler.FileDialogMode mode, String name, Consumer<String> answer) {
+		Minecraft client = Minecraft.getInstance();
+		// The window keeps its thread until it is closed, and the game has to go on drawing meanwhile.
+		Thread.ofPlatform().daemon().name("SkyBlock Planner file window").start(() -> {
+			String file = mode == CefDialogHandler.FileDialogMode.FILE_DIALOG_SAVE
+					? TinyFileDialogs.tinyfd_saveFileDialog("SkyBlock Planner", Path.of(System.getProperty("user.home"), name).toString(),
+							(PointerBuffer) null, (CharSequence) null)
+					: TinyFileDialogs.tinyfd_openFileDialog("SkyBlock Planner", (CharSequence) null, (PointerBuffer) null, (CharSequence) null, false);
+			client.execute(() -> answer.accept(file));
+		});
+	}
+	*///?}
 }
