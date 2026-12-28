@@ -37,6 +37,9 @@ import org.lwjgl.system.MemoryUtil;
 
 /** What a normal browser does around its pages: links, questions, and choosing and saving files. */
 final class PageEvents {
+	/** Opens links in the system's browser. The game test replaces it. */
+	static Consumer<URI> opener = link -> Blaze3D.openUri(link);
+
 	private PageEvents() {
 	}
 
@@ -109,7 +112,7 @@ final class PageEvents {
 		if (!url.startsWith("https://") && !url.startsWith("http://")) return;
 		try {
 			URI link = new URI(url);
-			Minecraft.getInstance().execute(() -> Blaze3D.openUri(link));
+			Minecraft.getInstance().execute(() -> opener.accept(link));
 		} catch (URISyntaxException e) {
 			PlannerApp.LOGGER.warn("Not a link: {}", url);
 		}
